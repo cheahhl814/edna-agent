@@ -130,9 +130,11 @@ PR2 (Protist Ribosomal Reference database) is the canonical reference for protis
 
 **For edna-agent 18S-V9**: use the **first row** (v5.1.0 SSU DECIPHER pre-trained).
 
-### 1.3 MitoFish — 12S (Fish mitochondrial, MiFish-U primer amplicon)
+### 1.3 MitoFish — 12S (fish mitochondrial genomes and 12S fragments; NOT primer-region-specific)
 
-MitoFish is the canonical fish mitochondrial genome reference, curated by the National Institute of Genetics (Japan) and Aomi Omae. The 12S fragment is the standard for MiFish-U eDNA metabarcoding.
+MitoFish is the canonical fish mitochondrial genome reference, curated by the National Institute of Genetics (Japan) and Aomi Omae. The NR FASTA mixes complete mitogenomes with short 12S fragments (real file: median ~616 bp, from 6 bp to >12 kb), so it is a *source* of 12S sequence, **not** a MiFish-U or teleo amplicon library.
+
+> **Match the reference to the primer region (F10/F16 family).** The common fish 12S primer sets amplify *different, non-overlapping* regions of the gene: **MiFish-U** (GTCGGTAAAACTCGTGCCAGC / CATAGTGGGGTATCTAATCCCAGTTTG, ~170 bp) lies ~400 bp upstream of **teleo / Tele01** (ACACCGCCCGTCACTCT / CTTCCGGTACACTTACCATG, ~65-85 bp); neither is nested in the other (checked on 337 full-length MitoFish records). A record that covers only one region contains no amplicon of the other, and resolution figures published for MiFish-U do not transfer to teleo. In a real teleo run only 58.5% of MitoFish records >=300 bp carried both teleo primer sites. Before training, count how many reference records contain both of YOUR primer sites (cutadapt, ~15% error) and train on the extracted amplicons, or build the reference from NCBI (below).
 
 | Variant | DECIPHER-ready? | URL | Size | Format | License |
 |---|---|---|---|---|---|
@@ -140,6 +142,8 @@ MitoFish is the canonical fish mitochondrial genome reference, curated by the Na
 | MitoFish complete mtDNA (v362) | ❌ needs DECIPHER training | `https://mitofish.aori.u-tokyo.ac.jp/species/list.html` (via `Mitohelper` Zenodo record) | varies | fasta | CC-BY-4.0 |
 | 12S MiFish-U RDP classifier format | ✅ for RDP only (not DECIPHER) | `https://zenodo.org/records/4741464` | 2.8 KB | RDP classifier | CC-BY-4.0 |
 | 12S MitoFish reference set (QIIME-compatible) | ❌ needs DECIPHER training | `https://github.com/aomlomics/Mitohelper` | varies | fasta.gz | CC-BY-4.0 |
+
+**For a teleo / Tele01 12S run** prefer a reference built from NCBI nuccore (Actinopterygii 12S records + mitogenomes), amplicon-extracted with your primers: record counts, the extraction recipe (cutadapt, forward primer trimmed, reverse-primer site retained, keep 45-130 bp), curation rules and `NC_` RefSeq handling are in the project example `references/12s/ncbi_teleo/` of the 2024K1_new analysis (the lineage helper accepts RefSeq accessions since 2026-12-02). Expect only partial species coverage of a tropical region: in that analysis 44% of the fish species recorded within 500 km of the site had a teleo sequence.
 
 **For edna-agent 12S**: there is **no pre-trained DECIPHER IDTAXA file for MitoFish**. Use the **first row** + chain to `idtaxa-training` Stage 1 (`prepare_ncbi_fasta_for_idtaxa.R`) to add DECIPHER headers via NCBI eutils, then Stage 2 (`train_idtaxa_model.R`) to train the model.
 
