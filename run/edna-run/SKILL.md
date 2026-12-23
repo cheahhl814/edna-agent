@@ -206,11 +206,14 @@ Notes: (1) FIRST USE of the decontam env requires its Julia deps: `ENV[decontam]
 
 ##### Single-end variant (qc + denoise)
 
-When the manifest carries only R1s (`reads_type` == `single` — e.g. Tele01-style pre-demultiplexed single FASTQs), run the qc stage with a SE cutadapt call instead of the paired recipe — F primer as 5′ (`-g`), R primer as 3′ adapter (`-a`), no `-G`/`-p`, writing only `_R1.trimmed.fastq.gz`:
+When the manifest carries only R1s (`reads_type` == `single` — e.g. Tele01-style pre-demultiplexed single FASTQs), run the qc stage with a SE cutadapt call instead of the paired recipe — F primer as 5′ (`-g`), the **reverse complement** of the R primer as 3′ adapter (`-a`), no `-G`/`-p`, writing only `_R1.trimmed.fastq.gz`.
+
+**The 3′ adapter must be the reverse complement of the reverse primer.** `params.primers_rev` is the primer as ordered (5′→3′, annealing to the reverse strand); a forward-strand read ends in its reverse complement. Passing the primer as ordered to `-a` matches nothing (cutadapt reports "adapter trimmed 0–30 times" against ~100% for adapter 1), the reverse-primer site stays on every ASV, and every identity computed later is inflated by ~20 nt of primer. (Real data: Tele01 + V3 + V9 of the Klang Islands re-analysis; found by an independent review.) Compute it with the IUPAC-aware helper and run the check after denoise:
 
 ```bash
+RCREV=$(python3 bin/revcomp_primer.py "${P.primers_rev}")     # e.g. CTTCCGGTACACTTACCATG -> CATGGTAAGTGTACCGGAAG
 ENV[qc] cutadapt --error-rate 0.1 --times 1 --overlap 12 --minimum-length ${P.min_length} -j ${N_CPU} \
-  -g ${P.primers_fwd} -a ${P.primers_rev} --discard-untrimmed \
+  -g ${P.primers_fwd} -a "$RCREV" --discard-untrimmed \
   -o results/${RUN_ID}/qc/trimmed/${sid}/${sid}_R1.trimmed.fastq.gz ${r1}
 ```
 
@@ -306,8 +309,9 @@ sed 's/;size=[0-9]*//' asv_table/filtered_rep_seqs.fna > taxonomy/rep_seqs_clean
 # marker's primer span so training lengths resemble the queries — full-gene refs
 # (e.g. the Mitohelper 12S export, ~950 bp vs MiFish ~90-230 bp queries) still work
 # but with reduced per-rank resolution. cutadapt keeps the trimmed insert:
+# (references are in sense orientation, so the 3' adapter is again the REVERSE COMPLEMENT of the reverse primer)
 ENV[qc] cutadapt --error-rate 0.1 --times 1 --overlap 12 -j ${N_CPU} \
-  -g ${P.primers_fwd} -a ${P.primers_rev} \
+  -g ${P.primers_fwd} -a "$(python3 bin/revcomp_primer.py "${P.primers_rev}")" \
   -o taxonomy/reference_amplicons.fna ${P.reference_fasta}
 
 ENV[denoise] Rscript bin/assign_taxonomy_dada2.R \
@@ -458,6 +462,14 @@ NOTE for runs with a changed marker classification: summariser reads canonical n
 ### Step 9 — Hand off
 
 > "Pipeline complete through `{last_stage}`. Completed: {completed_stages}. Run summary: `results/{run_id}/run_summary.json`. To interpret: `interpret/edna-interpret`."
+
+## Primer-trim check (run right after DENOISE, before CLASSIFY — required)
+
+```bash
+python3 bin/check_primer_trim.py results/${RUN_ID}/asv_table/filtered_rep_seqs.fna "${P.primers_fwd}" "${P.primers_rev}"   # exit 1 = FAIL
+```
+
+FAIL (more than 5% of ASVs still start with the forward primer or end with the reverse-complemented reverse primer) means the trimming did not work: re-check the cutadapt `-a`/`-G` orientation (see the single-end variant), re-run qc, and do not classify the untrimmed ASVs. Paired recipe note: `-G` takes the reverse primer as ordered (it sits at the 5′ end of read 2); only the 3′ adapter option `-a` needs the reverse complement.
 
 ## Marker-sanity check (run between DENOISE and CLASSIFY — strongly recommended)
 

@@ -133,6 +133,20 @@ def main() -> int:
     check("run recipes cover the consensus-BLAST classify path",
           "consensus-BLAST" in run_text and "--p-min-consensus" not in run_text.split("Alternative classify")[0])
     check("run recipes cover ANCOM-BC DAA option", "ancombc_differential.R" in run_text)
+    check("SE recipe passes the REVERSE COMPLEMENT of the reverse primer to cutadapt -a (regression: untrimmed reverse primer)",
+          '-a "$RCREV"' in run_text and "-a ${P.primers_rev}" not in run_text)
+    import subprocess as _sp, sys as _sys, tempfile as _tf, os as _os
+    _rc = _sp.run([_sys.executable, str(ROOT / "bin" / "revcomp_primer.py"), "CTTCCGGTACACTTACCATG"], capture_output=True, text=True).stdout.strip()
+    check("revcomp_primer.py: Tele01 reverse primer", _rc == "CATGGTAAGTGTACCGGAAG", _rc)
+    _rc = _sp.run([_sys.executable, str(ROOT / "bin" / "revcomp_primer.py"), "GGTDTTACCGCGGCKGCTG"], capture_output=True, text=True).stdout.strip()
+    check("revcomp_primer.py: IUPAC codes complemented (V3 reverse primer)", _rc == "CAGCMGCCGCGGTAAHACC", _rc)
+    with _tf.TemporaryDirectory() as _d:
+        _f = _os.path.join(_d, "a.fna")
+        open(_f, "w").write(">u\nACACCGCCCGTCACTCTAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\n>v\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACATGGTAAGTGTACCGGAAG\n>w\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\n")
+        _bad = _sp.run([_sys.executable, str(ROOT / "bin" / "check_primer_trim.py"), _f, "ACACCGCCCGTCACTCT", "CTTCCGGTACACTTACCATG"], capture_output=True, text=True)
+        open(_f, "w").write(">w\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\n")
+        _ok = _sp.run([_sys.executable, str(ROOT / "bin" / "check_primer_trim.py"), _f, "ACACCGCCCGTCACTCT", "CTTCCGGTACACTTACCATG"], capture_output=True, text=True)
+    check("check_primer_trim.py fails on ASVs that still carry primers and passes on clean ones", _bad.returncode == 1 and _ok.returncode == 0, _bad.stdout + _ok.stdout)
     check("run recipes cover rarefaction", "rarefaction.R" in run_text)
     check("run recipes have SP5 classification-path stop point", "SP5" in run_text)
     for env in ("env/qc", "env/denoise", "env/decontam", "env/classification", "env/diversity", "env/association", "env/visualization"):
