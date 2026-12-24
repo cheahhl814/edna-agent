@@ -147,6 +147,13 @@ def main() -> int:
         open(_f, "w").write(">w\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\n")
         _ok = _sp.run([_sys.executable, str(ROOT / "bin" / "check_primer_trim.py"), _f, "ACACCGCCCGTCACTCT", "CTTCCGGTACACTTACCATG"], capture_output=True, text=True)
     check("check_primer_trim.py fails on ASVs that still carry primers and passes on clean ones", _bad.returncode == 1 and _ok.returncode == 0, _bad.stdout + _ok.stdout)
+    with _tf.TemporaryDirectory() as _d:
+        _f = _os.path.join(_d, "r.fna"); _a = ["ACACCGCCCGTCACTCT", "CTTCCGGTACACTTACCATG"]
+        open(_f, "w").write(">v\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACATGGTAAGTGTACCGGAAG\n")
+        _rev = _sp.run([_sys.executable, str(ROOT / "bin" / "check_primer_trim.py"), _f] + _a, capture_output=True, text=True)
+        open(_f, "w").write("")
+        _emp = _sp.run([_sys.executable, str(ROOT / "bin" / "check_primer_trim.py"), _f] + _a, capture_output=True, text=True)
+    check("check_primer_trim.py: reverse-only remnant fails; empty input fails (not a silent PASS)", _rev.returncode == 1 and _emp.returncode == 1, _rev.stdout + _emp.stdout)
     check("run recipes cover rarefaction", "rarefaction.R" in run_text)
     check("run recipes have SP5 classification-path stop point", "SP5" in run_text)
     for env in ("env/qc", "env/denoise", "env/decontam", "env/classification", "env/diversity", "env/association", "env/visualization"):

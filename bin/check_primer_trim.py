@@ -40,5 +40,6 @@ rcp = revcomp(a.rev).upper(); tf = sum(tol_start(x, a.fwd.upper()) for x in seqs
 print(f"tolerant (<=2 mismatches within 3 nt of the end, or partial remnant >= 10 nt): forward {tf} ({tf/max(n,1):.1%}); reverse {tr} ({tr/max(n,1):.1%})")
 print(f"{n} ASVs; start with forward primer: {nf} ({nf/max(n,1):.1%}); end with reverse-complemented reverse primer: {nr} ({nr/max(n,1):.1%})")
 bad = [x for x, c in (("forward primer at 5'", max(nf, tf)), ("reverse primer (RC) at 3'", max(nr, tr))) if n and c / n > a.max_frac]
+if n == 0: print("FAIL: no sequences in the input (empty FASTA): nothing was checked"); sys.exit(1)
 if bad: print("FAIL: primer trimming incomplete: " + "; ".join(bad)); sys.exit(1)
 print("PASS")
